@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""
+DuckDuckGo Search CLI
+Wrapper around duckduckgo_search Python package
+"""
+
+import argparse
+import json
+import sys
+from ddgs import DDGS
+
+
+def search_text(query, max_results=10, region="wt-wt", safesearch="moderate"):
+    """Perform text search."""
+    with DDGS() as ddgs:
+        results = list(ddgs.text(
+            query,
+            max_results=max_results,
+            region=region,
+            safesearch=safesearch
+        ))
+    return results
+
+
+def search_news(query, max_results=10, region="wt-wt", safesearch="moderate"):
+    """Perform news search."""
+    with DDGS() as ddgs:
+        results = list(ddgs.news(
+            query,
+            max_results=max_results,
+            region=region,
+            safesearch=safesearch
+        ))
+    return results
+
+
+def search_images(query, max_results=10, region="wt-wt", safesearch="moderate"):
+    """Perform image search."""
+    with DDGS() as ddgs:
+        results = list(ddgs.images(
+            query,
+            max_results=max_results,
+            region=region,
+            safesearch=safesearch
+        ))
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description="DuckDuckGo Search CLI")
+    parser.add_argument("query", help="Search query")
+    parser.add_argument("-t", "--type", choices=["text", "news", "images"], 
+                       default="text", help="Search type (default: text)")
+    parser.add_argument("-n", "--max-results", type=int, default=10,
+                       help="Maximum results (default: 10)")
+    parser.add_argument("-r", "--region", default="wt-wt",
+                       help="Region code (default: wt-wt for worldwide)")
+    parser.add_argument("--safe", choices=["on", "moderate", "off"], default="moderate",
+                       help="Safe search level (default: moderate)")
+    parser.add_argument("--json", action="store_true",
+                       help="Output as JSON")
+    
+    args = parser.parse_args()
+    
+    try:
+        if args.type == "text":
+            results = search_text(args.query, args.max_results, args.region, args.safe)
+        elif args.type == "news":
+            results = search_news(args.query, args.max_results, args.region, args.safe)
+        elif args.type == "images":
+            results = search_images(args.query, args.max_results, args.region, args.safe)
+        
+        if args.json:
+            print(json.dumps(results, indent=2))
+        else:
+            for i, result in enumerate(results, 1):
+                if args.type == "images":
+                    print(f"{i}. {result.get('title', 'No title')}")
+                    print(f"   URL: {result.get('image', 'N/A')}")
+                    print(f"   Source: {result.get('source', 'N/A')}")
+                else:
+                    title = result.get('title', 'No title')
+                    href = result.get('href', 'N/A')
+                    body = result.get('body', '')
+                    print(f"{i}. {title}")
+                    print(f"   {href}")
+                    if body:
+                        # Truncate body to ~150 chars
+                        body = body[:150] + "..." if len(body) > 150 else body
+                        print(f"   {body}")
+                print()
+                
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
